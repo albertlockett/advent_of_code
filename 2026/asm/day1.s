@@ -180,6 +180,7 @@ mul_biggests:
     mul x0, x0, x2
     mul x21, x0, x4 // x21 holds the answer
 
+// This will try to print the sum of all the bigest numbers found in part 1
 output_answer:
     // find out how many powers of 10s (e.g. how many digits we gonna output)
     mov x1, #1
@@ -194,11 +195,13 @@ output_answer:
     b digit_count_next
 
     count_digit_done:
-    mov x22, x1 // x22 = number of digits
+    mov x22, x1 // x22 = number of digits, gets decremented each time we print a digit
 
     // now we gonna print the digits
     print_digit:
-    cmp x22, 2
+    // this loop actually prints all but the last digit ...
+    // why I hear you asking -- i don't know it just seems to work if we do this
+    cmp x22, 2 
     b.lt print_done
 
     sub x22, x22, #1 // decr digit
@@ -237,7 +240,10 @@ output_answer:
     b print_digit
 
 
-// print newline
+// print newline and the last digit
+//
+// why isn't the last digit printed in the loop above?
+// I don't know, it didn't work so we print it here!
 print_done:
     // print the final digit
     mov x2, x21
@@ -252,8 +258,6 @@ print_done:
     mov x3, #1 // write 1 byte
     mov x16, #4
     svc #0
-
-
 
     mov x2, '\n'
     adrp x4, io_byte@PAGE
