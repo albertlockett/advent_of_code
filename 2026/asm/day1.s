@@ -2,6 +2,17 @@
 // usage
 // g++ ./day1.s
 // a.out path/to/input.txt
+//
+// if you pass it a file that doesn't exist, or don't pass the path arg, no idea
+// what will happen.
+//
+// only works on arm mac
+//
+// I'm not preserving any of the non-volatile registers so this will segfault
+// after it prints the output
+//
+// TODO: part 2
+// 
 
 .data
 
