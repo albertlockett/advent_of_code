@@ -17,6 +17,8 @@
 .data
 
 counts: .space 1024, 0 // zerod bytes, this where we cound numbers what was found
+p1_answer: .dword 0
+p2_answer: .dword 0
 
 // this is the storage for the byte we read from the input file
 // we will read the bytes one at a time
@@ -37,7 +39,6 @@ main:
     // file name into register 2 (value of first arg)
     ldr x0, [x1, #8]
 
-    // TODO: why is this zero?
     mov x1, #0 // the readonly flag
 
     // the mode flags
@@ -113,6 +114,7 @@ handle_char_found:
 
     b read_num
 
+// find the biggest three numbers
 find_biggests:
     mov w0, #0 // first max number
     mov w1, #0 // first max count
@@ -127,7 +129,7 @@ find_biggests:
 
     mov x7, #0 // index into array of counts
 
-    biggest_next:
+biggest_next:
     // load the next count
     add x8, x6, x7
     ldrb w8, [x8]
@@ -146,7 +148,7 @@ find_biggests:
 
     b biggest_cont 
 
-    biggest_second:
+biggest_second:
     cmp w8, w3
     b.lt biggest_third
     // this count is the second biggest
@@ -160,7 +162,7 @@ find_biggests:
 
     b biggest_cont
 
-    biggest_third:
+biggest_third:
     cmp w8, w5
     b.lt biggest_cont
     // this count is the third biggest
@@ -168,7 +170,7 @@ find_biggests:
     mov w4, w7
     mov w5, w8
 
-    biggest_cont:
+biggest_cont:
     cmp x7, 1023 // this is the limit of numbers I have hardcoded it
     beq mul_biggests
 
@@ -176,9 +178,117 @@ find_biggests:
     add x7, x7, #1
     b biggest_next
 
+
+
+
 mul_biggests:
     mul x0, x0, x2
     mul x21, x0, x4 // x21 holds the answer
+
+    // put the answer into the computer memory for later
+    adrp x0, p1_answer@PAGE
+    add x0, x0, p1_answer@PAGEOFF
+    str x21, [x0]
+
+    // go to part 2
+    b find_smallests
+
+// find the smallest three numbers
+find_smallests:
+    mov w0, #0 // first max number
+    mov w1, #1024 // first max count
+    mov w2, #0 // second max number
+    mov w3, #1024 // second max count
+    mov w4, #0 // second max count
+    mov w5, #1024 // third max count
+
+    // x6 = addr of counts
+    adrp x6, counts@PAGE
+    add x6, x6, counts@PAGEOFF
+
+    mov x7, #0 // index into array of counts
+
+
+smallest_next:
+    // load the next count
+    add x8, x6, x7
+    ldrb w8, [x8]
+
+    // we don't count numbers that appeared zero times as the ones which
+    // appeared least often
+    cmp x8, #0
+    beq smallest_cont
+
+    cmp w8, w1
+    b.gt smallest_second
+    // this count is smallest
+    // shift 1st->2nd, 2nd->3rd
+    mov w4, w2
+    mov w5, w3
+    mov w2, w0
+    mov w3, w1
+    // set new biggest
+    mov w0, w7
+    mov w1, w8
+
+    b smallest_cont 
+
+smallest_second:
+    cmp w8, w3
+    b.gt smallest_third
+    // this is the second smallest count
+    // shift 2nd -> 3rd
+    mov w4, w2
+    mov w5, w3
+
+    // set new second biggest
+    mov w2, w7
+    mov w3, w8
+    b smallest_cont
+
+
+smallest_third:
+    cmp w8, w5
+    b.gt smallest_cont
+    // this count is the third biggest
+    // set new third biggest
+    mov w4, w7
+    mov w5, w8
+
+smallest_cont:
+    cmp x7, 1023 // the max number of counts I have decreed
+    beq mul_smallests
+
+    // go to next iter
+    add x7, x7, #1
+    b smallest_next
+
+mul_smallests:
+    mul x0, x0, x2
+    mul x21, x0, x4
+
+    // put the answer into memory
+    adrp x0, p2_answer@PAGE
+    add x0, x0, p2_answer@PAGEOFF
+    str x21, [x0]
+
+    mov x24, #0 // x24 has what part we're gonna output
+    b output_answers
+
+output_answers:
+   // set the output part to part 2 for the next time we in here
+   cmp x24, #1
+   b.gt done
+   
+   mov x0, #8
+   mul x0, x0, x24 // addr offset to answer part
+   add x24, x24, 1
+
+   adrp x1, p1_answer@PAGE
+   add x1, x1, p1_answer@PAGEOFF
+   add x1, x1, x0 // add offset to answer for part
+
+   ldr x21, [x1]
 
 // This will try to print the sum of all the bigest numbers found in part 1
 output_answer:
@@ -270,6 +380,8 @@ print_done:
     mov x3, #1 // write 1 byte
     mov x16, #4
     svc #0
+
+    b output_answers
 
 done:
 
