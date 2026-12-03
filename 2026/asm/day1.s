@@ -11,9 +11,6 @@
 // I'm not preserving any of the non-volatile registers so this will segfault
 // after it prints the output
 //
-// TODO: part 2
-// 
-
 .data
 
 counts: .space 1024, 0 // zerod bytes, this where we cound numbers what was found
@@ -42,7 +39,6 @@ main:
     mov x1, #0 // the readonly flag
 
     // the mode flags
-    // https://en.wikipedia.org/wiki/File-system_permissions#Octal_notation
     mov x2, #0 // the "mode" flag - 0o000 no permissions
 
     // re: syscall numbers
@@ -50,16 +46,15 @@ main:
     mov x16, #5 // open syscall is #5
     svc #0 // make syscall
 
-    // allegedly if x0 is not -1, it contains the file descriptor
+    // TODO: allegedly if x0 is an error
     // https://en.wikipedia.org/wiki/Open_(system_call)#C_library_POSIX_definition
-    // TODO: oops, looks like it actually sets 5 in reg 0 and sets the carry flag if open fails?
+    // looks like it actually sets 5 in reg 0 and sets the carry flag if open fails?
 
     // keep the file descriptor in x19
     mov x19, x0
 
 read_num:
-
-    // this gonna be the number we readin
+    // this gonna be the number we readin on the line of input text
     mov x20, #0
 
 read_char:
@@ -88,7 +83,7 @@ read_char:
     ldr x1, [x1]
 
     cmp x1, '\n'
-    beq handle_char_found
+    beq handle_num_found
 
     // we found a new digit, so times our current num by 10
     mov x0, #10
@@ -99,7 +94,7 @@ read_char:
     add x20, x20, x1
     b read_char
 
-handle_char_found:
+handle_num_found:
     // load the address of our data
     adrp x1, counts@PAGE
     add x1, x1, counts@PAGEOFF
@@ -171,15 +166,12 @@ biggest_third:
     mov w5, w8
 
 biggest_cont:
-    cmp x7, 1023 // this is the limit of numbers I have hardcoded it
+    cmp x7, 1023 // this is the limit of numbers (I have hardcoded the length)
     beq mul_biggests
 
     // go to next iter
     add x7, x7, #1
     b biggest_next
-
-
-
 
 mul_biggests:
     mul x0, x0, x2
@@ -288,9 +280,9 @@ output_answers:
    add x1, x1, p1_answer@PAGEOFF
    add x1, x1, x0 // add offset to answer for part
 
-   ldr x21, [x1]
+   ldr x21, [x1] // x21 holds the answer for the part 1 or 2
 
-// This will try to print the sum of all the bigest numbers found in part 1
+// This will try to print the answers
 output_answer:
     // find out how many powers of 10s (e.g. how many digits we gonna output)
     mov x1, #1
@@ -310,7 +302,7 @@ output_answer:
     // now we gonna print the digits
     print_digit:
     // this loop actually prints all but the last digit ...
-    // why I hear you asking -- i don't know it just seems to work if we do this
+    // (bug for last digit somewhere, not bothering to find it)
     cmp x22, 2 
     b.lt print_done
 
@@ -352,8 +344,7 @@ output_answer:
 
 // print newline and the last digit
 //
-// why isn't the last digit printed in the loop above?
-// I don't know, it didn't work so we print it here!
+// some bug above for last digit in the loop that prints the other digits, so print here
 print_done:
     // print the final digit
     mov x2, x21
