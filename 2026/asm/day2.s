@@ -1,0 +1,219 @@
+
+// usage
+// g++ ./day2.s
+// a.out path/to/input.txt
+
+.data
+
+// TODO: learn how to make arrays of bytes longer than 8 bytes
+
+// distances from current colour to the next
+// dist to next:  r o y g b v
+v_dist: .dword 0x010203040506
+b_dist: .dword 0x020304050601
+g_dist: .dword 0x030405060102
+y_dist: .dword 0x040506010203
+o_dist: .dword 0x050601020304
+r_dist: .dword 0x060102030405
+
+p1_answer: .dword 0
+
+io_byte: .byte 1
+
+.text
+.global _main, main
+.align 2
+
+_main:
+main:
+    // TODO: check that we have more than 1 arg
+
+
+    ldr x0, [x1, #8] // load filename into register 2
+    mov x1, #0 // the readonly flag
+    mov x2, #0 // mod 0o000 = no perms
+    mov x16, #5 // open = syscall 5
+    svc #0
+
+    // TODO: check the open call didn't fail
+
+    mov x19, x0 // x19 the file descriptor
+
+    // colour numbers
+    // r = 5
+    // o = 4
+    // y = 3
+    // g = 2
+    // b = 1
+    // v = 0
+    mov x20, #5 // current colour number (start on r)
+
+    mov x21, #0 // total distance travelled
+
+read_char:
+    // read the byte
+    mov x0, x19 // fd
+    adrp x1, io_byte@PAGE
+    add x1, x1, io_byte@PAGEOFF // buffer
+    mov x2, #1 // bytes to read
+    mov x16, #3 // read syscall
+    svc #0
+
+    cmp x0, #0
+    beq output_answer
+
+    // load the byte we read
+    adrp x1, io_byte@PAGE
+    add x1, x1, io_byte@PAGEOFF // buffer
+    ldrb w1, [x1]
+
+    // guard against newline at end of input
+    cmp x1, '\n'
+    beq output_answer
+
+    // set the next colour number in x0
+    mov x0, #5
+    cmp x1, 'r'
+    beq handle_next_hop
+
+    sub x0, x0, #1
+    cmp x1, 'o'
+    beq handle_next_hop
+
+    sub x0, x0, #1
+    cmp x1, 'y'
+    beq handle_next_hop
+
+    sub x0, x0, #1
+    cmp x1, 'g'
+    beq handle_next_hop
+
+    sub x0, x0, #1
+    cmp x1, 'b'
+    beq handle_next_hop
+
+    // char must have been 'v' (not checking, trust the input!)
+    sub x0, x0, #1 
+
+handle_next_hop:
+    // laod the address of the next hop distances
+    adrp x1, v_dist@PAGE
+    add x1, x1, v_dist@PAGEOFF
+
+    // memory offset to the next hop distances for the current colour
+    mov x2, #8
+    mul x2, x2, x20
+
+    add x1, x1, x2
+    ldr x1, [x1] // holds the next hop distances for current color
+
+    // mask to distance to next hop
+    mov x2, #8
+    mul x2, x2, x0 // bits to shift distances (8 x next colour)
+    lsr x1, x1, x2
+    and x1, x1, 0xFF
+
+    // update distance travelled
+    add x21, x21, x1
+
+    // update current color
+    mov x20, x0
+
+    // read next char
+    b read_char
+
+// this is the same scuffed "print output" routine copied from day 1
+// eventually we should fix the bug in it
+output_answer:
+    // find out how many powers of 10s (e.g. how many digits we gonna output)
+    mov x1, #1
+    mov x2, x21
+    mov x3, #10
+
+    digit_count_next:
+    udiv x2, x2, x3
+    cmp x2, #0
+    beq count_digit_done
+    add x1, x1, #1
+    b digit_count_next
+
+    count_digit_done:
+    mov x22, x1 // x22 = number of digits, gets decremented each time we print a digit
+
+    // now we gonna print the digits
+    print_digit:
+    // this loop actually prints all but the last digit ...
+    // (bug for last digit somewhere, not bothering to find it)
+    cmp x22, 2 
+    b.lt print_done
+
+    sub x22, x22, #1 // decr digit
+
+    // create 10^digit (in x3)
+    mov x1, x22
+    mov x5, #10
+    mov x3, #1
+    mov x4, x1
+    pow10_loop:
+      mul x3, x3, x5
+      sub x4, x4, 1
+      cmp x4, #0
+      b.gt pow10_loop
+
+    udiv x2, x21, x3 // sum / 10^digit
+
+    mul x3, x2, x3
+    sub x21, x21, x3 // subtract 10^digit * digit or whatever
+
+    and x2, x2, 0xFF // convert to one digit
+    add x2, x2, 0x30 // add ascii '0'
+
+    adrp x4, io_byte@PAGE
+    add x4, x4, io_byte@PAGEOFF
+    strb w2, [x4]
+
+    // write the byte
+    mov x0, #0 // stdout
+    mov x1, x4 // io_byte
+    mov x3, #1 // write 1 byte
+    mov x16, #4
+    svc #0
+
+    b print_digit
+
+
+// print newline and the last digit
+//
+// some bug above for last digit in the loop that prints the other digits, so print here
+print_done:
+    // print the final digit
+    mov x2, x21
+    add x2, x2, 0x30 // add ascii '0'
+    adrp x4, io_byte@PAGE
+    add x4, x4, io_byte@PAGEOFF
+    strb w2, [x4]
+
+    // write the byte
+    mov x0, #0 // stdout
+    mov x1, x4 // io_byte
+    mov x3, #1 // write 1 byte
+    mov x16, #4
+    svc #0
+
+    mov x2, '\n'
+    adrp x4, io_byte@PAGE
+    add x4, x4, io_byte@PAGEOFF
+    strb w2, [x4]
+
+    // write the byte
+    mov x0, #0 // stdout
+    mov x1, x4 // io_byte
+    mov x3, #1 // write 1 byte
+    mov x16, #4
+    svc #0
+
+    b done
+
+done:
+
+    ret
