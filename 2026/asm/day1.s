@@ -46,7 +46,7 @@ main:
     mov x16, #5 // open syscall is #5
     svc #0 // make syscall
 
-    // TODO: allegedly if x0 is an error
+    // TODO: check error
     // https://en.wikipedia.org/wiki/Open_(system_call)#C_library_POSIX_definition
     // looks like it actually sets 5 in reg 0 and sets the carry flag if open fails?
 
