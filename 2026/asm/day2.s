@@ -3,12 +3,12 @@
 // g++ ./day2.s
 // a.out path/to/input.txt
 //
+// only works on ARM mac, it will segfault after it prints the output.
+//
 // doesn't handle if the input file doesn't exist (not sure what will happen)
 // part 2 only works for my input, not working generally
 
 .data
-
-// TODO: learn how to make arrays of bytes longer than 8 bytes
 
 // distances from current colour to the next
 // dist to next:  r o y g b v
@@ -19,16 +19,16 @@ y_dist: .dword 0x040506010203
 o_dist: .dword 0x050601020304
 r_dist: .dword 0x060102030405
 
-colour_counts: 
-.dword 0 // v
-.dword 0 // b
-.dword 0 // g
-.dword 0 // y
-.dword 0 // o
-.dword 0 // r
-
 p1_answer: .dword 0
 p2_answer: .dword 0
+
+colour_counts: 
+.hword 0 // v
+.hword 0 // b
+.hword 0 // g
+.hword 0 // y
+.hword 0 // o
+.hword 0 // r
 
 io_byte: .byte 1
 
@@ -39,7 +39,6 @@ io_byte: .byte 1
 _main:
 main:
     // TODO: check that we have more than 1 arg
-
 
     ldr x0, [x1, #8] // load filename into register 2
     mov x1, #0 // the readonly flag
@@ -134,12 +133,12 @@ handle_next_hop:
     // update the color counts
     adrp x1, colour_counts@PAGE
     add x1, x1, colour_counts@PAGEOFF
-    mov x2, #8
+    mov x2, #2
     mul x2, x2, x20 // offset to colour
     add x1, x1, x2
     ldr x2, [x1]
     add x2, x2, #1
-    str x2, [x1]
+    strh w2, [x1]
 
     // read next char
     b read_char
@@ -164,14 +163,14 @@ begin_output_answers:
     // so the trick here is to visit all the counts in the correct order
     // starting on r
     // r -> r -> r (dist += #r * 6)
-    ldr w0, [x1, #5 * 8]  // load #r
+    ldrh w0, [x1, #5 * 2]  // load #r
     mul x0, x0, x6
     add x21, x21, x0
     // then move to v (dist += 5)
     add x21, x21, #5
 
     // v -> v -> v ... (dist += #v * 6)
-    ldr w0, [x1, #0 * 8]
+    ldrh w0, [x1, #0 * 2]
     sub x0, x0, #1 // subtract the one we just moved to
     mul x0, x0, x6
     add x21, x21, x0
@@ -179,7 +178,7 @@ begin_output_answers:
     add x21, x21, #5
 
     // b -> b -> b ... (dist += #b * 6)
-    ldr w0, [x1, #1 * 8]
+    ldrh w0, [x1, #1 * 2]
     sub x0, x0, #1 // subtract the one we just moved to
     mul x0, x0, x6
     add x21, x21, x0
@@ -187,7 +186,7 @@ begin_output_answers:
     add x21, x21, #4
 
     // y -> y ... (dist += #y * 6)
-    ldr w0, [x1, #3 * 8]
+    ldrh w0, [x1, #3 * 2]
     sub x0, x0, #1 // subtract the one we just moved to
     mul x0, x0, x6
     add x21, x21, x0
@@ -195,7 +194,7 @@ begin_output_answers:
     add x21, x21, #5
 
     // o -> o ... (dist += #o * 6)
-    ldr w0, [x1, #4 * 8]
+    ldrh w0, [x1, #4 * 2]
     sub x0, x0, #1 // subtract the one we just moved to
     mul x0, x0, x6
     add x21, x21, x0
@@ -221,7 +220,6 @@ output_answers:
     add x1, x1, x0 // add offset to answer for part
 
     ldr x21, [x1] // x21 holds the answer for the part 1 or 2
-
 
 // this is the same scuffed "print output" routine copied from day 1
 // eventually we should fix the bug in it
@@ -281,7 +279,6 @@ output_answer:
     svc #0
 
     b print_digit
-
 
 // print newline and the last digit
 //
