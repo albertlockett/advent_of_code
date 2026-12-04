@@ -16,7 +16,16 @@ y_dist: .dword 0x040506010203
 o_dist: .dword 0x050601020304
 r_dist: .dword 0x060102030405
 
+colour_counts: 
+.dword 0 // v
+.dword 0 // b
+.dword 0 // g
+.dword 0 // y
+.dword 0 // o
+.dword 0 // r
+
 p1_answer: .dword 0
+p2_answer: .dword 0
 
 io_byte: .byte 1
 
@@ -60,7 +69,7 @@ read_char:
     svc #0
 
     cmp x0, #0
-    beq output_answer
+    beq begin_output_answers
 
     // load the byte we read
     adrp x1, io_byte@PAGE
@@ -69,7 +78,7 @@ read_char:
 
     // guard against newline at end of input
     cmp x1, '\n'
-    beq output_answer
+    beq begin_output_answers
 
     // set the next colour number in x0
     mov x0, #5
@@ -119,8 +128,95 @@ handle_next_hop:
     // update current color
     mov x20, x0
 
+    // update the color counts
+    adrp x1, colour_counts@PAGE
+    add x1, x1, colour_counts@PAGEOFF
+    mov x2, #8
+    mul x2, x2, x20 // offset to colour
+    add x1, x1, x2
+    ldr x2, [x1]
+    add x2, x2, #1
+    str x2, [x1]
+
     // read next char
     b read_char
+
+begin_output_answers:
+    // saave part 1 answer into the right variable
+    adrp x0, p1_answer@PAGE
+    add x0, x0, p1_answer@PAGEOFF
+    str x21, [x0]
+
+    // compute the answer for part 2
+    adrp x1, colour_counts@PAGE
+    add x1, x1, colour_counts@PAGEOFF
+
+    mov x6, #6
+
+    mov x21, #0 // dist moved in rearanged program
+
+    // so the trick here is to visit all the counts in the correct order
+    // starting on r
+    // r -> r -> r (dist += #r * 6)
+    // load #r
+    ldr w0, [x1, #5 * 8]
+    mul x0, x0, x6
+    add x21, x21, x0
+    // then move to v (dist += 5)
+    add x21, x21, #5
+
+    // v -> v -> v ... (dist += #v * 6)
+    ldr w0, [x1, #0 * 8]
+    sub x0, x0, #1 // subtract the one we just moved to
+    mul x0, x0, x6
+    add x21, x21, x0
+    // then move to b (dist += 5)
+    add x21, x21, #5
+
+    // b -> b -> b ... (dist += #b * 6)
+    ldr w0, [x1, #1 * 8]
+    sub x0, x0, #1 // subtract the one we just moved to
+    mul x0, x0, x6
+    add x21, x21, x0
+    // interestingly there are no g in my puzzle, so we move to y
+    add x21, x21, #4
+
+    // y -> y ... (dist += #y * 6)
+    ldr w0, [x1, #3 * 8]
+    sub x0, x0, #1 // subtract the one we just moved to
+    mul x0, x0, x6
+    add x21, x21, x0
+    // then move to o (dist += 5)
+    add x21, x21, #5
+
+    // o -> o ... (dist += #o * 6)
+    ldr w0, [x1, #4 * 8]
+    sub x0, x0, #1 // subtract the one we just moved to
+    mul x0, x0, x6
+    add x21, x21, x0
+    // then no more letters to move to
+
+    // save the output into the next var
+    adrp x0, p2_answer@PAGE
+    add x0, x0, p2_answer@PAGEOFF
+    str x21, [x0]
+
+    mov x24, #0 // the "part" we're printing (part - 1)
+
+// same output answers routine copied from day 1
+output_answers:
+    cmp x24, #1
+    b.gt done
+    mov x0, #8
+    mul x0, x0, x24 // addr offset to answer part
+    add x24, x24, 1
+
+    adrp x1, p1_answer@PAGE
+    add x1, x1, p1_answer@PAGEOFF
+    add x1, x1, x0 // add offset to answer for part
+
+    ldr x21, [x1] // x21 holds the answer for the part 1 or 2
+
 
 // this is the same scuffed "print output" routine copied from day 1
 // eventually we should fix the bug in it
@@ -212,7 +308,7 @@ print_done:
     mov x16, #4
     svc #0
 
-    b done
+    b output_answers 
 
 done:
 
