@@ -2,6 +2,9 @@
 // usage
 // g++ ./day2.s
 // a.out path/to/input.txt
+//
+// doesn't handle if the input file doesn't exist (not sure what will happen)
+// part 2 only works for my input, not working generally
 
 .data
 
@@ -155,11 +158,13 @@ begin_output_answers:
 
     mov x21, #0 // dist moved in rearanged program
 
+    // I've looked at my puzzle input and realized it contains all colours
+    // but green. This won't work generally
+
     // so the trick here is to visit all the counts in the correct order
     // starting on r
     // r -> r -> r (dist += #r * 6)
-    // load #r
-    ldr w0, [x1, #5 * 8]
+    ldr w0, [x1, #5 * 8]  // load #r
     mul x0, x0, x6
     add x21, x21, x0
     // then move to v (dist += 5)
