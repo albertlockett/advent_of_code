@@ -159,7 +159,7 @@ begin_output_answers:
     mov x21, #0 // dist moved in rearanged program
 
     // I've looked at my puzzle input and realized it contains all colours
-    // but green. This won't work generally
+    // but green. This won't work generally for any puzzle input
 
     // so the trick here is to visit all the counts in the correct order
     // starting on r
