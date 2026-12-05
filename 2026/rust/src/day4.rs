@@ -5,42 +5,44 @@ pub fn doit() {
     let mut input_file = File::open("../inputs/day4.txt").unwrap();
     let mut part1_input = String::new();
     input_file.read_to_string(&mut part1_input).unwrap();
-    let part2_input = part1_input.replace('\n', "");
 
-    for input in [part1_input, part2_input] {
-        let mut seq = Sequence::new();
-        let mut total = 0;
-        for line in input.lines() {
-            let mut i = 0;
-            seq.reset();
-            while !seq.check(line) {
-                seq.next();
-                i +=1;
-                if i % 1_000_000_000 == 0 {
-                    println!("tried {}M combinations. curr len = {}", i / 1_000_000_000, seq.cur.len());
-                }
-            }
-            total += seq.cur.len();
+    let mut seq = Sequence::new();
+    let mut total = 0;
+    for line in part1_input.lines() {
+        seq.reset();
+        while !seq.check(line) {
+            seq.next()
         }
-
-        println!("total = {}", total);
+        total += seq.cur.len();
     }
 
+    println!("p1 total = {}", total);
+
     // part 2
+    let part2_input = part1_input.replace('\n', "");
+    seq.reset();
+    while !seq.check_and_update(&part2_input) {}
+    println!("p2 total = {}", seq.cur.len());
 }
 
 struct Sequence {
     cur: Vec<char>,
+    ftc: Vec<Option<usize>>,
 }
 
 impl Sequence {
     fn new() -> Self {
-        Self { cur: vec!['r'] }
+        Self {
+            cur: vec!['r'],
+            ftc: vec![None],
+        }
     }
 
     fn reset(&mut self) {
         self.cur.truncate(1);
         self.cur[0] = 'r';
+        self.ftc.truncate(1);
+        self.ftc[0] = None;
     }
 
     fn check(&self, line: &str) -> bool {
@@ -74,6 +76,41 @@ impl Sequence {
         for i in 0..i {
             self.cur[i] = 'r';
         }
+    }
+
+    /// TODO: blah blah blah comment on the algorithm
+    fn check_and_update(&mut self, line: &str) -> bool {
+        for (i, c) in line.chars().enumerate() {
+            if c == '?' {
+                continue;
+            }
+
+            let seq_idx = i % self.cur.len();
+            let cur_char = self.cur[seq_idx];
+            if cur_char != c {
+                let next_char = next_char(cur_char).unwrap_or('r');
+
+                match self.ftc[seq_idx] {
+                    Some(cur_idx) if cur_idx != i => {
+                        self.reset_up_to_pos(self.cur.len());
+                        self.cur.push('r');
+                        self.ftc.fill(None);
+                        self.ftc.push(None);
+                    }
+                    Some(_) => {
+                        self.cur[seq_idx] = next_char;
+                    }
+                    None => {
+                        self.cur[seq_idx] = next_char;
+                        self.ftc[seq_idx] = Some(i);
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        true
     }
 }
 
