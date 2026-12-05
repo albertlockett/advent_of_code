@@ -77,6 +77,7 @@ read_char:
     cmp x0, 'b'
     beq read_bskp_inst
 
+    // number (e.g between ascii 0->9 inclusive)
     cmp x0, '0'
     cset x1, ge
     cmp x0, '9'
@@ -137,4 +138,88 @@ read_next_inst:
     b read_char
 
 find_combos:
+    // x8 =  address of buttons
+    adrp x8, buttons@PAGE
+    add x8, x8, buttons@PAGEOFF
+
+    lsr x7, x7, #2 // number of buttons
+    mov x6, #0 // curr button combo
+
+calc_combo_val:
+    mov x5, #0 // the current value
+    mov x4, #0 // button combo offset
+
+do_button_press:
+    // get offset within button list from combo
+    mov x0, x6
+    lsr x0, x0, x4 // shift combo
+    an x0, x0, 0xFF // mask
+
+    // when x0 points beyond the number of buttons
+    // (e.g. indexes beyond the end), it means no button
+    // is pressed in this button press combo
+    cmp x0, x7
+    beq do_button_press_cont
+
+    // button number to offset
+    lsl x0, x0, 2
+    ldr w0, [x8, x0]
+
+do_button_press_cont:
+    // check effectively if we already did the 3 button combo
+    cmp x4, #16
+    beq do_button_press_fin
+
+    // continue with current combo
+    add x4, x4, #8
+    b do_button_press
+
+do_button_press_fin:
+    // TODO something with x5
+
+    b next_combo
+
+
+// TODO: in the second below where we're updating the combo
+// I could probably rewrite this as a loop
+
+next_combo:
+    add x6, x6, #1
+    // mask to zeroth digit
+    mov x0, x6
+    // check if zeroth digit points beyond butons
+    and x0, x0, 0xFF
+    cmp x0, x7
+    bgt next_combo_incr_first_pos
+    b calc_combo_val
+
+next_combo_incr_first_pos:
+    // clear zeroth digit and add 1 to first digit
+    and x6, x6, 0xFFFF00
+    add x6, x6, 0x100
+
+    // check if first digit points beyond buttons
+    mov x0, x6
+    lsr x0, x0, #8
+    and x0, x0, 0xFF
+    cmp x0, x7
+    bgt next_combo_incr_second_pos
+    b calc_combo_val
+
+next_combo_incr_second_pos:
+    // clear zero & first digits, increment second
+    and x6, x6, 0xFF0000
+    add x6, x6, 0x10000
+
+    // check if second digit beyond buttons
+    mov x0, x6
+    lsr x0, x0, #16
+    and x0, x0, 0xFF
+    cmp x0, x7
+    bgt sum_found_numbers
+    b calc_combo_val
+
+sum_found_numbers:
+
+
     ret
