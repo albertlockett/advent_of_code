@@ -109,7 +109,7 @@ read_div_inst:
     b read_char
 
 read_replace_inst:
-    add x5, x5, #4
+    add x5, x5, #3
     b read_char
 
 read_oct_inst:
@@ -146,14 +146,14 @@ find_combos:
     mov x6, #0 // curr button combo
 
 calc_combo_val:
-    mov x5, #0 // the current value
+    mov x5, #0 // the current value (digit in each byte)
     mov x4, #0 // button combo offset
 
 do_button_press:
     // get offset within button list from combo
     mov x0, x6
     lsr x0, x0, x4 // shift combo
-    an x0, x0, 0xFF // mask
+    and x0, x0, 0xFF // mask
 
     // when x0 points beyond the number of buttons
     // (e.g. indexes beyond the end), it means no button
@@ -164,6 +164,92 @@ do_button_press:
     // button number to offset
     lsl x0, x0, 2
     ldr w0, [x8, x0]
+
+    // move the op code into x1
+    mov x1, x0
+    and x1, x1, 0xFF
+
+button_press_append:
+    // continue if not this op code
+    cmp x1, #0
+    bne button_press_mul
+
+    // move the digit to append into x1
+    mov x1, x0
+    lsr x1, x1, #8
+
+    // append the digit
+    lsl x5, x5, #8
+    add x5, x5, x1
+
+    b do_button_press_cont
+
+button_press_mul:
+    // continue if not this this op code
+    cmp x1, #1
+    bne button_press_div
+
+    // TODO:
+
+    b do_button_press_cont
+
+button_press_div:
+    // continue if not this this op code
+    cmp x1, #2
+    bne button_press_replace
+
+    // TODO:
+
+    b do_button_press_cont
+
+button_press_replace:
+    // continue if not this this op code
+    cmp x1, #3
+    bne button_press_oct
+
+    // TODO:
+
+    b do_button_press_cont
+
+// -----
+// octal conversion
+// ----
+button_press_oct:
+    // continue if not this this op code
+    cmp x1, #4
+    bne button_press_bksp
+
+    mov x0, x5 // tmp value for value
+    mov x3, #8 // constant of 8
+    mov x4, #0 // offset of next digit location
+    mov x5, #0 // reset the value
+
+button_press_oct_convert_digit:
+
+    // TODO convert the digits in the register to the value
+    udiv x1, x0, x3 // x1 = x0 / 8
+    mul x2, x1, x3  // x2 = x1 * 8
+    sub x2, x0, x2 // x2 is the remainder
+
+    // set the digit
+    lsl x2, x2, x4
+    add x5, x5, x2
+
+    // incr offset
+    add x4, x4, #8
+
+    cmp x1, #0
+    bne button_press_oct_convert_digit
+
+    // press the next button
+    b do_button_press_fin
+
+
+
+button_press_bksp:
+    // don't need to check op code b/c this is the last option
+    lsr x5, x5, #8
+    // fall thru to button press continue ... 
 
 do_button_press_cont:
     // check effectively if we already did the 3 button combo
