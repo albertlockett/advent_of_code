@@ -2,6 +2,30 @@
 // g++ ./day4.s
 // a.out path/to/input.txt
 
+; 0: (no buttons pushed)
+; 1: [9][oct][bksp]
+; 2: [9][/2][/2]
+; 4: [9][/2]
+; 5: [9][oct][/2]
+; 8: [9][*9][bksp]
+; 9: [9]
+; 11: [9][oct]
+; 13: [9][oct][oct]
+; 36: [9][/2][*9]
+; 40: [9][*9][/2]
+; 49: [9][9][/2]
+; 81: [9][*9]
+; 89: [9][*9][1->9]
+; 99: [9][9]
+; 119: [9][oct][9]
+; 121: [9][*9][oct]
+; 143: [9][9][oct]
+; 729: [9][*9][*9]
+; 819: [9][*9][9]
+; 891: [9][9][*9]
+; 999: [9][9][9]
+; The sum of all of these numbers (counting each distinct number only once) is 4268.
+
 .data
 
 // space for encoded instructions
@@ -17,6 +41,9 @@
 // 4 = oct
 // 5 = bksp
 buttons: .space 4 * 16
+
+// hold all the numbers we found
+numbers_found: .space 8092 * 8
 
 io_byte: .byte 1
 
@@ -145,6 +172,11 @@ find_combos:
     lsr x7, x7, #2 // number of buttons
     mov x6, #0 // curr button combo
 
+    adrp x12, numbers_found@PAGE
+    add x12, x12, numbers_found@PAGEOFF
+
+    mov x13, #0 // the offset into our numbers_found
+
 calc_combo_val:
     mov x5, #0 // the current value (digit in each byte)
     mov x4, #0 // button combo offset
@@ -192,7 +224,45 @@ button_press_replace:
     cmp x1, #3
     bne button_press_bksp
 
-    // TODO:
+    // FIXME: LEADING ZEROS ----------------------------------
+    // TODO: this will convert leading zeros, which isn't right
+    // --------------------------------------------------------
+
+    lsr x1, x0, #8 // target
+    and x1, x1, 0xFF
+
+    lsr x0, x0, #16 // replacement
+    and x0, x0, 0xFF
+
+    mov x9, #0 // offset of digit replace
+
+button_press_replace_digit:
+    // next digit in x2:
+    lsr x2, x5, x9
+    and x2, x2, 0xFF
+
+    cmp x2, x1
+    bne button_press_replace_cont
+
+    // mask
+    mov x2, 0xFF
+    lsl x2, x2, x9
+    mvn x2, x2
+
+    // zero out replacement digit
+    and x5, x5, x2
+
+    // shift the replacement digit
+    mov x2, x0
+    lsl x2, x2, x9
+
+    // replace digit
+    orr x5, x5, x2
+
+button_press_replace_cont:
+    add x9, x9, #8
+    cmp x9, #64
+    bne button_press_replace_digit
 
     b do_button_press_cont
 
@@ -228,7 +298,6 @@ button_press_convert_dig_to_val_next:
 
     cmp x9, #0
     bne button_press_convert_dig_to_val_next
-
 
 button_press_mul:
     // continue if not this this op code
@@ -330,7 +399,28 @@ do_button_press_cont:
 
 
 do_button_press_fin:
-    // TODO something with x5
+    mov x0, #0
+
+do_button_press_fin_next:
+    // if we've reached the end of found nums, continue
+    cmp x0, x13
+    beq do_button_press_fin_append_num
+    ldr x1, [x12, x0]
+    add x0, x0, #8
+
+    // if it's an already found number, go to next combo
+    cmp x1, x5
+    beq next_combo
+
+    b do_button_press_fin_next
+
+// convert to declimal then append!
+do_button_press_fin_append_num:
+    // store the found number
+    str x5, [x12, x13]
+
+    // increment offset into our number storage
+    add x13, x13, #8
 
     b next_combo
 
@@ -375,6 +465,38 @@ next_combo_incr_second_pos:
     b calc_combo_val
 
 sum_found_numbers:
+    // convert all the numbers to decimal
+    mov x0, #0
 
+sum_found_convert_next_num:
+    ldr x2, [x12, x0]
+    mov x5, #0  // tmp value
+    mov x3, #10 // constant 10
+    mov x9, #64 // how far to shift value
+sum_found_convert_next_dig:
+    // shift by 10
+    mul x5, x5, x3
+
+    // get next most sig digit
+    sub x9, x9, #8
+    lsr x10, x2, x9
+    and x10, x10, 0xFF
+
+    // add next most sig dig
+    add x5, x5, x10
+
+    cmp x9, #0
+    bne sum_found_convert_next_dig
+
+    // put it back in memory
+    str x5, [x12, x0]
+
+    add x0, x0, #8
+    cmp x0, x13
+    beq all_numbers_converted
+
+    b sum_found_convert_next_num
+
+all_numbers_converted:
 
     ret
