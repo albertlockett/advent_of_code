@@ -33,7 +33,7 @@ main:
     mov x2, #0 // mode 000
     mov x16, #5 // open syscall
     svc #0
-    // TODO: check we actualld found the input file
+    // TODO: check we actually found the input file
     mov x19, x0 // save fd in x19
 
 read_input:
@@ -172,7 +172,7 @@ do_button_press:
 button_press_append:
     // continue if not this op code
     cmp x1, #0
-    bne button_press_mul
+    bne button_press_replace
 
     // move the digit to append into x1
     mov x1, x0
@@ -184,6 +184,50 @@ button_press_append:
 
     b do_button_press_cont
 
+
+button_press_replace:
+    // continue if not this this op code
+    cmp x1, #3
+    bne button_press_bksp
+
+    // TODO:
+
+    b do_button_press_cont
+
+
+button_press_bksp:
+    // continue if not this op code
+    cmp x1, #5
+    bne button_press_convert_digs_to_value
+
+    lsr x5, x5, #8
+
+    bne do_button_press_cont
+
+// the three instructions below require the value to be the
+// actual value, not just digits
+button_press_convert_digs_to_value:
+    mov x0, x5
+    mov x5, #0  // tmp value
+    mov x3, #10 // constant 10
+    mov x6, #64 // how far to shift value
+
+button_press_convert_dig_to_val_next:
+    // shift by 10
+    mul x5, x5, x3
+
+    // get next most sig digit
+    sub x6, x6, #8
+    lsr x7, x0, x4
+    and x7, x7, 0xFF
+
+    // add next most sig dig
+    add x5, x5, x6
+
+    cmp x6, #0
+    bne button_press_convert_dig_to_val_next
+
+
 button_press_mul:
     // continue if not this this op code
     cmp x1, #1
@@ -193,63 +237,46 @@ button_press_mul:
 
     b do_button_press_cont
 
+
 button_press_div:
     // continue if not this this op code
     cmp x1, #2
-    bne button_press_replace
-
-    // TODO:
-
-    b do_button_press_cont
-
-button_press_replace:
-    // continue if not this this op code
-    cmp x1, #3
     bne button_press_oct
 
     // TODO:
 
     b do_button_press_cont
 
-// -----
-// octal conversion
-// ----
+
 button_press_oct:
     // continue if not this this op code
     cmp x1, #4
-    bne button_press_bksp
+    bne do_button_press_cont
 
     mov x0, x5 // tmp value for value
     mov x3, #8 // constant of 8
-    mov x4, #0 // offset of next digit location
+    mov x6, #0 // offset of next digit location
     mov x5, #0 // reset the value
 
 button_press_oct_convert_digit:
-
-    // TODO convert the digits in the register to the value
     udiv x1, x0, x3 // x1 = x0 / 8
     mul x2, x1, x3  // x2 = x1 * 8
     sub x2, x0, x2 // x2 is the remainder
+    mov x0, x1 // x0 (for next loop) is result of division
 
     // set the digit
-    lsl x2, x2, x4
+    lsl x2, x2, x6
     add x5, x5, x2
 
     // incr offset
-    add x4, x4, #8
+    add x6, x6, #8
 
     cmp x1, #0
     bne button_press_oct_convert_digit
 
     // press the next button
-    b do_button_press_fin
+    b do_button_press_cont
 
-
-
-button_press_bksp:
-    // don't need to check op code b/c this is the last option
-    lsr x5, x5, #8
-    // fall thru to button press continue ... 
 
 do_button_press_cont:
     // check effectively if we already did the 3 button combo
@@ -259,6 +286,7 @@ do_button_press_cont:
     // continue with current combo
     add x4, x4, #8
     b do_button_press
+
 
 do_button_press_fin:
     // TODO something with x5
