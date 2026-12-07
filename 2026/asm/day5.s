@@ -163,6 +163,8 @@ do_button_press:
 
     // button number to offset
     lsl x0, x0, 2
+
+    // now x0 holds the encoded instruction
     ldr w0, [x8, x0]
 
     // move the op code into x1
@@ -207,7 +209,7 @@ button_press_bksp:
 // the three instructions below require the value to be the
 // actual value, not just digits
 button_press_convert_digs_to_value:
-    mov x0, x5
+    mov x2, x5
     mov x5, #0  // tmp value
     mov x3, #10 // constant 10
     mov x6, #64 // how far to shift value
@@ -218,11 +220,11 @@ button_press_convert_dig_to_val_next:
 
     // get next most sig digit
     sub x6, x6, #8
-    lsr x7, x0, x4
+    lsr x7, x2, x6
     and x7, x7, 0xFF
 
     // add next most sig dig
-    add x5, x5, x6
+    add x5, x5, x7
 
     cmp x6, #0
     bne button_press_convert_dig_to_val_next
@@ -233,19 +235,30 @@ button_press_mul:
     cmp x1, #1
     bne button_press_div
 
-    // TODO:
+    // mov the digit to multiply by into x1
+    mov x1, x0
+    lsr x1, x1, #8
 
-    b do_button_press_cont
+    // do multiplication
+    mul x5, x5, x1
 
+    // go convert back to digits
+    b button_press_convert_decimal
 
 button_press_div:
     // continue if not this this op code
     cmp x1, #2
     bne button_press_oct
 
-    // TODO:
+    // mov the digit to divide by into x1
+    mov x1, x0
+    lsr x1, x1, #0
 
-    b do_button_press_cont
+    // do the division
+    udiv x5, x5, x1
+
+    // go convert back to digits
+    b button_press_convert_decimal
 
 
 button_press_oct:
@@ -277,6 +290,34 @@ button_press_oct_convert_digit:
     // press the next button
     b do_button_press_cont
 
+
+// convert the "value" in x5 to its digits
+//
+// should jump here after div/mul which leave x5 (value reg)
+// in this state.
+//
+// jumps to d_button_press_cont after
+button_press_convert_decimal:
+    mov x0, x5 // tmp value for value
+    mov x3, #10 // constant of 10
+    mov x6, #0 // offset of next digit location
+    mov x5, #0
+button_press_convert_decimal_digit:
+    udiv x1, x0, x3 // x1 = x0 / 10
+    mul x2, x1, x3  // x2 = x1 * 10
+    sub x2, x0, x2  // x2 = remainder
+    mov x0, x1 // x0 (for next loop) is result of division
+
+    // shift and set digit
+    lsl x2, x2, x6
+    add x5, x5, x2
+
+    // incr offset
+    add x6, x6, #8
+    cmp x1, #0
+    bne button_press_convert_decimal_digit
+
+    // fall through to button_press_cont
 
 do_button_press_cont:
     // check effectively if we already did the 3 button combo
