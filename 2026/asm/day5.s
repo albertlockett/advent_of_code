@@ -105,7 +105,7 @@ read_mul_inst:
     b read_char
 
 read_div_inst:
-    add x5, x5, #1
+    add x5, x5, #2
     b read_char
 
 read_replace_inst:
@@ -212,21 +212,21 @@ button_press_convert_digs_to_value:
     mov x2, x5
     mov x5, #0  // tmp value
     mov x3, #10 // constant 10
-    mov x6, #64 // how far to shift value
+    mov x9, #64 // how far to shift value
 
 button_press_convert_dig_to_val_next:
     // shift by 10
     mul x5, x5, x3
 
     // get next most sig digit
-    sub x6, x6, #8
-    lsr x7, x2, x6
-    and x7, x7, 0xFF
+    sub x9, x9, #8
+    lsr x10, x2, x9
+    and x10, x10, 0xFF
 
     // add next most sig dig
-    add x5, x5, x7
+    add x5, x5, x10
 
-    cmp x6, #0
+    cmp x9, #0
     bne button_press_convert_dig_to_val_next
 
 
@@ -252,7 +252,7 @@ button_press_div:
 
     // mov the digit to divide by into x1
     mov x1, x0
-    lsr x1, x1, #0
+    lsr x1, x1, #8
 
     // do the division
     udiv x5, x5, x1
@@ -268,7 +268,7 @@ button_press_oct:
 
     mov x0, x5 // tmp value for value
     mov x3, #8 // constant of 8
-    mov x6, #0 // offset of next digit location
+    mov x9, #0 // offset of next digit location
     mov x5, #0 // reset the value
 
 button_press_oct_convert_digit:
@@ -278,11 +278,11 @@ button_press_oct_convert_digit:
     mov x0, x1 // x0 (for next loop) is result of division
 
     // set the digit
-    lsl x2, x2, x6
+    lsl x2, x2, x9
     add x5, x5, x2
 
     // incr offset
-    add x6, x6, #8
+    add x9, x9, #8
 
     cmp x1, #0
     bne button_press_oct_convert_digit
@@ -300,7 +300,7 @@ button_press_oct_convert_digit:
 button_press_convert_decimal:
     mov x0, x5 // tmp value for value
     mov x3, #10 // constant of 10
-    mov x6, #0 // offset of next digit location
+    mov x9, #0 // offset of next digit location
     mov x5, #0
 button_press_convert_decimal_digit:
     udiv x1, x0, x3 // x1 = x0 / 10
@@ -309,11 +309,11 @@ button_press_convert_decimal_digit:
     mov x0, x1 // x0 (for next loop) is result of division
 
     // shift and set digit
-    lsl x2, x2, x6
+    lsl x2, x2, x9
     add x5, x5, x2
 
     // incr offset
-    add x6, x6, #8
+    add x9, x9, #8
     cmp x1, #0
     bne button_press_convert_decimal_digit
 
