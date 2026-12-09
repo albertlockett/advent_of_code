@@ -1,6 +1,8 @@
 // usage
 // g++ ./day4.s
 // a.out path/to/input.txt
+//
+// TODO: part 2
 .data
 
 // space for encoded instructions
@@ -342,12 +344,6 @@ button_press_oct_convert_digit:
     b do_button_press_cont
 
 
-// convert the "value" in x5 to its digits
-//
-// should jump here after div/mul which leave x5 (value reg)
-// in this state.
-//
-// jumps to d_button_press_cont after
 button_press_convert_decimal:
     mov x0, x5 // tmp value for value
     mov x3, #10 // constant of 10
@@ -492,7 +488,7 @@ add_numbers_done:
    str x0, [x1]
    mov x24, #0
 
-// same output answers routine copied from day 1
+// same output answers routine copied from day 1 .....
 output_answers:
     cmp x24, #1
     b.gt done
@@ -599,6 +595,4 @@ print_done:
 
   
 done:
-    // part 1 366 expected
- 
     ret
