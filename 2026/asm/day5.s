@@ -1,31 +1,6 @@
 // usage
 // g++ ./day4.s
 // a.out path/to/input.txt
-
-; 0: (no buttons pushed)
-; 1: [9][oct][bksp]
-; 2: [9][/2][/2]
-; 4: [9][/2]
-; 5: [9][oct][/2]
-; 8: [9][*9][bksp]
-; 9: [9]
-; 11: [9][oct]
-; 13: [9][oct][oct]
-; 36: [9][/2][*9]
-; 40: [9][*9][/2]
-; 49: [9][9][/2]
-; 81: [9][*9]
-; 89: [9][*9][1->9]
-; 99: [9][9]
-; 119: [9][oct][9]
-; 121: [9][*9][oct]
-; 143: [9][9][oct]
-; 729: [9][*9][*9]
-; 819: [9][*9][9]
-; 891: [9][9][*9]
-; 999: [9][9][9]
-; The sum of all of these numbers (counting each distinct number only once) is 4268.
-
 .data
 
 // space for encoded instructions
@@ -44,6 +19,9 @@ buttons: .space 4 * 16
 
 // hold all the numbers we found
 numbers_found: .space 8092 * 8
+
+p1_answer: .dword 0
+p2_answer: .dword 0
 
 io_byte: .byte 1
 
@@ -224,10 +202,6 @@ button_press_replace:
     cmp x1, #3
     bne button_press_bksp
 
-    // FIXME: LEADING ZEROS ----------------------------------
-    // TODO: this will convert leading zeros, which isn't right
-    // --------------------------------------------------------
-
     lsr x1, x0, #8 // target
     and x1, x1, 0xFF
 
@@ -237,7 +211,7 @@ button_press_replace:
     mov x9, #0 // offset of digit replace
 
 button_press_replace_digit:
-    // next digit in x2:
+    // digit to replace in x2
     lsr x2, x5, x9
     and x2, x2, 0xFF
 
@@ -261,6 +235,14 @@ button_press_replace_digit:
 
 button_press_replace_cont:
     add x9, x9, #8
+
+    // check to ensure we're not going to be zerong
+    // any more leading zeros
+    lsr x2, x5, x9
+    cmp x2, #0
+    beq do_button_press_cont
+
+    // break if we've shifted all the digs
     cmp x9, #64
     bne button_press_replace_digit
 
@@ -274,7 +256,7 @@ button_press_bksp:
 
     lsr x5, x5, #8
 
-    bne do_button_press_cont
+    b do_button_press_cont
 
 // the three instructions below require the value to be the
 // actual value, not just digits
@@ -425,9 +407,6 @@ do_button_press_fin_append_num:
     b next_combo
 
 
-// TODO: in the second below where we're updating the combo
-// I could probably rewrite this as a loop
-
 next_combo:
     add x6, x6, #1
     // mask to zeroth digit
@@ -498,5 +477,128 @@ sum_found_convert_next_dig:
     b sum_found_convert_next_num
 
 all_numbers_converted:
+    mov x0, #0 // sum
+    mov x9, #0 // offset
+add_next_found_num:
+    ldr x1, [x12, x9]
+    add x0, x0, x1
+    add x9, x9, #8
+    cmp x9, x13
+    beq add_numbers_done 
+    b add_next_found_num
+add_numbers_done:
+   adrp x1, p1_answer@PAGE
+   add x1, x1, p1_answer@PAGEOFF
+   str x0, [x1]
+   mov x24, #0
 
+// same output answers routine copied from day 1
+output_answers:
+    cmp x24, #1
+    b.gt done
+    mov x0, #8
+    mul x0, x0, x24 // addr offset to answer part
+    add x24, x24, 1
+
+    adrp x1, p1_answer@PAGE
+    add x1, x1, p1_answer@PAGEOFF
+    add x1, x1, x0 // add offset to answer for part
+
+    ldr x21, [x1] // x21 holds the answer for the part 1 or 2
+
+// this is the same scuffed "print output" routine copied from day 1
+// eventually we should fix the bug in it
+output_answer:
+    // find out how many powers of 10s (e.g. how many digits we gonna output)
+    mov x1, #1
+    mov x2, x21
+    mov x3, #10
+
+    digit_count_next:
+    udiv x2, x2, x3
+    cmp x2, #0
+    beq count_digit_done
+    add x1, x1, #1
+    b digit_count_next
+
+    count_digit_done:
+    mov x22, x1 // x22 = number of digits, gets decremented each time we print a digit
+
+    // now we gonna print the digits
+    print_digit:
+    // this loop actually prints all but the last digit ...
+    // (bug for last digit somewhere, not bothering to find it)
+    cmp x22, 2 
+    b.lt print_done
+
+    sub x22, x22, #1 // decr digit
+
+    // create 10^digit (in x3)
+    mov x1, x22
+    mov x5, #10
+    mov x3, #1
+    mov x4, x1
+    pow10_loop:
+      mul x3, x3, x5
+      sub x4, x4, 1
+      cmp x4, #0
+      b.gt pow10_loop
+
+    udiv x2, x21, x3 // sum / 10^digit
+
+    mul x3, x2, x3
+    sub x21, x21, x3 // subtract 10^digit * digit or whatever
+
+    and x2, x2, 0xFF // convert to one digit
+    add x2, x2, 0x30 // add ascii '0'
+
+    adrp x4, io_byte@PAGE
+    add x4, x4, io_byte@PAGEOFF
+    strb w2, [x4]
+
+    // write the byte
+    mov x0, #0 // stdout
+    mov x1, x4 // io_byte
+    mov x3, #1 // write 1 byte
+    mov x16, #4
+    svc #0
+
+    b print_digit
+
+// print newline and the last digit
+//
+// some bug above for last digit in the loop that prints the other digits, so print here
+print_done:
+    // print the final digit
+    mov x2, x21
+    add x2, x2, 0x30 // add ascii '0'
+    adrp x4, io_byte@PAGE
+    add x4, x4, io_byte@PAGEOFF
+    strb w2, [x4]
+
+    // write the byte
+    mov x0, #0 // stdout
+    mov x1, x4 // io_byte
+    mov x3, #1 // write 1 byte
+    mov x16, #4
+    svc #0
+
+    mov x2, '\n'
+    adrp x4, io_byte@PAGE
+    add x4, x4, io_byte@PAGEOFF
+    strb w2, [x4]
+
+    // write the byte
+    mov x0, #0 // stdout
+    mov x1, x4 // io_byte
+    mov x3, #1 // write 1 byte
+    mov x16, #4
+    svc #0
+
+    b output_answers 
+
+  
+done:
+    // part 1 366 expected
+ 
     ret
